@@ -1,0 +1,34 @@
+/* tslint:disable */
+/* eslint-disable */
+
+/**
+ * WinterCG fetch entry-point: receives an inbound Request, dispatches it
+ * through the SAME pipeline native uses — directly, NOT via the axum router.
+ * axum 0.8's `Handler` requires `Send` futures, which the wasm gateway path
+ * (FetchClient / libSQL) is not; so the edge routes by path here and calls
+ * [`pipeline::execute`] / [`metrics`](crate::http::server::metrics) itself.
+ *
+ * Returns 503 if [`init`] has not yet been called.
+ */
+export function fetch(req: Request): Promise<Response>;
+
+/**
+ * Initialise the edge runtime from host-supplied credentials.
+ *
+ * Persistence is always libSQL/Turso (`turso_url` + `turso_token`). The cache
+ * is Upstash Redis when both `upstash_url` and `upstash_token` are non-empty,
+ * otherwise it falls back to the libSQL kv table. `master_key` unseals stored
+ * secrets (absent → plaintext NoopCipher).
+ *
+ * Must be called once before [`fetch`]. A second call is a no-op (the first
+ * `AppState` wins).
+ */
+export function init(turso_url: string, turso_token: string, upstash_url?: string | null, upstash_token?: string | null, master_key?: string | null): Promise<void>;
+
+/**
+ * Run the edge storage self-test against live Turso + Upstash endpoints.
+ *
+ * Returns a multi-line summary, one line per step (e.g. `libsql.health: OK`,
+ * `upstash.incr: 6`, or `libsql.get: ERR <msg>`).
+ */
+export function storage_selftest(turso_url: string, turso_token: string, upstash_url: string, upstash_token: string): Promise<string>;
